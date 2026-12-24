@@ -88,6 +88,32 @@ assert round(cube['All|day|0|all'][3]/cube['All|day|0|all'][0],2)==97.17
 assert all(abs(sum(cube[f'All|{band}|{i}|all'][3] for i in range(1,9))-cube[f'All|{band}|0|all'][3])<0.01 for band in ['night','day','all'])
 data = dict(cube=cube,stores=stores.groupby('city').store_id.agg(list).to_dict(),
             enabled=stores.loc[stores.night_enabled,'store_id'].tolist(),sizes=sizes.to_dict())
+# Keep pre-store contribution separate from allocated historical margin.
+# A paid or free rollout represents all assigned users at the selected arm's rates.
+night_rows = d.loc[d.hour.lt(4) & d.order_id.notna()]
+assert night_rows.hour.map(rider).eq(58).all()
+assert night_rows.delivery_fee.eq(night_rows.group.map({'control':25,'free_delivery':0})).all()
+sim = dict(nights=56, shift=fixed, rider=58, store={})
+for sid in data['enabled']:
+    rows = night_rows[night_rows.store_id.eq(sid)]
+    sim['store'][sid] = {}
+    for arm in ['observed','control','free_delivery']:
+        part = rows if arm == 'observed' else rows[rows.group == arm]
+        scale = 1 if arm == 'observed' else len(assignments)/sizes[arm]
+        # Base earnings are goods margin less packaging, before delivery fees and riders.
+        base = cost['gross_margin_on_goods']*(part.gmv-part.discount).sum() - len(part)*cost['packaging_cost_per_order']
+        sim['store'][sid][arm] = dict(orders=len(part)*scale,base=base*scale,
+                                     fees=part.delivery_fee.sum()*scale)
+def verify_policy(arm,locations):
+    values = [sim['store'][sid][arm] for sid in locations]
+    return sum(x['base']+x['fees']-sim['rider']*x['orders'] for x in values)-len(values)*fixed*56
+assert abs(verify_policy('observed',data['enabled'])-v[3]) < .01
+assert round(verify_policy('control',data['enabled'])) == -368266
+assert round(verify_policy('free_delivery',data['enabled'])) == -892316
+pilot = stores.loc[stores.night_enabled & stores.city.isin(['Bengaluru','Mumbai']),'store_id']
+assert round(verify_policy('control',pilot)) == 63505
+data['sim'] = sim
+
 page = (ROOT/'template.html').read_text(encoding='utf-8').replace('__PAYLOAD__',json.dumps(data,separators=(',',':')))
 (ROOT/'Dashboard.html').write_text(page,encoding='utf-8')
 print(len(cube),'summary rows. Weekly night lift:',[round(100*lift(i),2) for i in range(1,9)])

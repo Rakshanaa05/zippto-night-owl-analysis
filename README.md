@@ -1,41 +1,56 @@
-# Zippto Night Owl
+# Zippto Night Owl | Should overnight delivery expand?
 
-## Open the dashboard
+[Live dashboard](https://zippto-night-owl-rakshanaa05.streamlit.app/) · [Business report](Zippto_Night_Owl_Report.pdf) · [CFO memo](Zippto_CFO_Memo.pdf) · [Analysis notebook](Zippto_Night_Owl_Analysis.ipynb) · [Python analysis](Zippto_Analysis.py)
 
-Extract the archive, then double-click **Dashboard.html**. It opens offline and contains precomputed summaries. No customer IDs or individual orders are included. The default view covers the eight weeks from 28 September through 22 November 2026, from midnight to 04:00 IST.
+**Recommendation** — Restore the ₹25 fee, keep Bengaluru open and give Mumbai four weeks to reach break-even. Before pausing Gurugram and Hyderabad, confirm how much of each night shift's cost would actually disappear.
 
-1. Check the default totals of 29,343 deliveries, an 85.72% repeat rate and a loss of ₹21.52 per order.
-2. Select **Hyderabad** in the ranking to see its stores. Select a store to inspect weekly results. Use the location links above the metrics to go back.
-3. Pick a week on the chart, or use the week menu. Selecting the same bar again restores the eight-week view. The trend always shows all weeks for context.
-4. Switch between free delivery and control, or change the time band. Changing city or time band clears the store selection. **Download CSV** exports the visible table. **Reset filters** restores the night view.
+Across 56 nights from 28 September to 22 November 2026, Zippto delivered 29,343 night orders and lost ₹6.32 lakh in contribution. Free delivery increased night orders per assigned user by 14.85% while reducing contribution before store costs by ₹12.48 per assigned user. The higher order count came at a cost.
 
-The bottom experiment panel stays fixed. Its denominator includes all 42,000 assigned users. Free delivery increased orders per assigned user by 14.85% across eight weeks. The weekly estimate fell from 36.57% to −0.03%. The final week alone cannot establish a lasting effect.
+## Try the decision in under a minute
 
-## Run with Streamlit
+1. Open **Performance** and select Hyderabad in the city ranking. Drill down to a store or click a week to inspect the delivered orders behind each figure.
+2. Open **Profitability simulator** and select **Two-city pilot**. The model applies the ₹25 fee in Bengaluru and Mumbai. With all eight closed stores' night costs eliminated, the estimated contribution is **+₹63,505**.
+3. Move **Closed shift cost saved** to **50%**. The estimate falls to **−₹4,51,695**. The pilot needs to save about **93.84%** of the closed shifts' costs for the remaining network to break even. Closing stores can improve the result even when the network still loses money.
+4. Change the fee, rider cost, order volume or active stores. **Save scenario CSV** exports the assumptions and city results. **Reset to actuals** returns to the observed mix. The two tabs keep their settings independently.
 
-Use Python 3.12. Open a terminal in the extracted folder and run
+## Eight-week contribution
+
+| Policy | Active night stores | Contribution after shift costs |
+| --- | ---: | ---: |
+| Observed mix | 16 | −₹6,31,513 |
+| Free for everyone | 16 | −₹8,92,316 |
+| Paid for everyone | 16 | −₹3,68,266 |
+| Paid in Bengaluru and Mumbai, full shift savings elsewhere | 8 | +₹63,505 |
+
+Only the first row is observed. Each rollout scales the selected experiment group's orders and earnings by the ratio of all assigned users to that group's assigned users. The free group has 21,098 users and the control group has 20,902. Both include people who placed zero orders.
+
+For each delivery, contribution before shifts equals 22% of GMV after discounts, plus the delivery fee, less ₹7 for packaging and the rider cost. Night riders cost ₹58 per order. Each open night shift costs ₹2,300. A closed store loses its orders and retains the unsaved portion of the shift cost.
+
+The simulator holds basket mix fixed. A fee edit leaves volume unchanged until the user adjusts demand. The model excludes migration between stores, daytime spillovers, one-time closure charges and corporate overhead. These scenarios illustrate sensitivity to assumptions. They do not predict how customers will respond to new prices.
+
+## Reproduce the results
+
+Open `Dashboard.html` directly for an offline view. It contains aggregated data. To run the same interface in Streamlit, use Python 3.12 in the repository folder.
 
 ```sh
 python -m pip install -r requirements.txt
 python -m streamlit run app.py
 ```
 
-Streamlit embeds the same offline dashboard. To deploy with Streamlit, place app.py, Dashboard.html and requirements.txt together at the repository root. Choose app.py as the entry point. Keep the build script, template and README for reproducibility. A local preview is private until you publish it.
-
-## Rebuild from the challenge dataset
-
-Use the original Zippto Night Owl v1.1 archive supplied with the challenge. Keep the original CSV files at the root of the input ZIP. The smaller Colab export lacks customer IDs and assignment data. It cannot independently reproduce every filter combination.
+To reproduce all 12 answers and rebuild the dashboard, use the original Zippto Night Owl v1.1 challenge ZIP with its original CSV and JSON files. Substitute the local path if needed.
 
 ```sh
+python -m pip install scipy
+python Zippto_Analysis.py "1797833337810-zippto_night_owl_v1.1.zip"
 python build.py "1797833337810-zippto_night_owl_v1.1.zip"
 ```
 
-The script replaces Dashboard.html. It checks the raw and clean row counts, repeat buyers, average day and night margins, weekly totals and overall experiment lift. The source archive is only needed to rebuild.
+The analysis prints the audit and business results. The build checks the cleaned counts, weekly totals, experiment lift and four scenario totals, then regenerates `Dashboard.html` from `template.html`.
 
-## Calculation notes
+## Measurement notes
 
-- Keep the first occurrence of each order ID, exclude tests, convert legacy POS timestamps from UTC to IST and map city from store ID. Use the delivered order's timestamp for the period and match refund rows by removing the trailing -R.
-- Gross GMV is delivered order value. The net measure includes negative refunds. AOV uses gross GMV. Repeat buyers placed at least two orders in the selected scope. Rates use unique buyers for that scope and cannot be added across stores.
-- On-time means actual minutes were at most the promised minutes. Margin uses the supplied 22% goods margin after discount, delivery fees, hourly rider costs, ₹7 packaging and ₹2,300 for each enabled store-night. Each active night splits fixed costs across its own orders before group filtering. The schedule includes 16 stores for 56 nights. All 896 store-nights had orders in this dataset. If an enabled night has no orders, the code retains its cost and apportions it by overall assignment shares for group reporting.
-- The experiment panel uses unrounded group means. Different numbers of users were assigned to free delivery (21,098) and control (20,902). Group counts in filtered operational views refer to actual orders by assigned users.
-- L means lakh (100,000) and Cr means crore (10,000,000). CSV money values are in rupees.
+- Deduplicate by order ID, exclude test orders, convert legacy POS timestamps from UTC to IST and derive city from the store record. Night runs from midnight up to 04:00 IST.
+- Match negative refunds to their original delivered orders before calculating net GMV. Average order value uses gross delivered GMV. On-time delivery includes orders that arrived exactly at the promised time.
+- Repeat buyers placed at least two orders within the selected scope. Recalculate distinct buyers for every filter combination. The experiment panel always uses the full assignment population.
+- Historical margin spreads the fixed cost of each store-night across its orders before filtering by group. The simulator calculates shift costs separately so that each scenario pays for its chosen operating schedule once.
+- The business report documents the AI-assisted analysis and checks. ChatGPT also assisted with the simulator implementation and scenario tests.
